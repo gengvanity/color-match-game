@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Match Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+
+        .game-container {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2rem;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2rem;
+            font-size: 1.2rem;
+        }
+
+        .target-color {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .color-box {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            border: 3px solid white;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 2rem;
+        }
+
+        .tile {
+            width: 80px;
+            height: 80px;
+            border-radius: 15px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .tile:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        .tile.correct {
+            animation: correctPulse 0.5s ease;
+        }
+
+        .tile.incorrect {
+            animation: incorrectShake 0.5s ease;
+        }
+
+        @keyframes correctPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        @keyframes incorrectShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+            color: white;
+            font-weight: bold;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .game-over {
+            font-size: 1.5rem;
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 15px;
+            display: none;
+        }
+
+        .score-display {
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🎨 Color Match</h1>
+        
+        <div class="score-display">
+            Score: <span id="score">0</span>
+        </div>
+        
+        <div class="game-info">
+            <div class="target-color">
+                <span>Find this color:</span>
+                <div class="color-box" id="targetColor"></div>
+            </div>
+            <div>
+                Time: <span id="timeLeft">30</span>s
+            </div>
+        </div>
+        
+        <div class="game-grid" id="gameGrid"></div>
+        
+        <div class="controls">
+            <button id="startBtn">Start Game</button>
+            <button id="resetBtn">Reset</button>
+        </div>
+        
+        <div class="game-over" id="gameOver">
+            Game Over! Final Score: <span id="finalScore">0</span>
+        </div>
+    </div>
+
+    <script>
+        class ColorMatchGame {
+            constructor() {
+                this.score = 0;
+                this.timeLeft = 30;
+                this.gameRunning = false;
+                this.gameTimer = null;
+                this.colors = [
+                    '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4',
+                    '#FFEAA7', '#DDA0DD', '#98D8C8', '#F7DC6F',
+                    '#BB8FCE', '#85C1E9', '#F8C471', '#82E0AA',
+                    '#F1948A', '#85C1E9', '#D7BDE2', '#A9DFBF'
+                ];
+                this.targetColor = '';
+                this.correctTiles = [];
+                
+                this.initializeElements();
+                this.bindEvents();
+                this.setupGame();
+            }
+
+            initializeElements() {
+                this.targetColorElement = document.getElementById('targetColor');
+                this.gameGrid = document.getElementById('gameGrid');
+                this.scoreElement = document.getElementById('score');
+                this.timeLeftElement = document.getElementById('timeLeft');
+                this.startBtn = document.getElementById('startBtn');
+                this.resetBtn = document.getElementById('resetBtn');
+                this.gameOverElement = document.getElementById('gameOver');
+                this.finalScoreElement = document.getElementById('finalScore');
+            }
+
+            bindEvents() {
+                this.startBtn.addEventListener('click', () => this.startGame());
+                this.resetBtn.addEventListener('click', () => this.resetGame());
+            }
+
+            setupGame() {
+                this.createGameGrid();
+                this.selectTargetColor();
+            }
+
+            createGameGrid() {
+                this.gameGrid.innerHTML = '';
+                this.correctTiles = [];
+                
+                // Shuffle colors
+                const shuffledColors = [...this.colors].sort(() => Math.random() - 0.5);
+                
+                // Select 2-3 correct colors
+                const numCorrect = Math.floor(Math.random() * 2) + 2;
+                this.correctTiles = shuffledColors.slice(0, numCorrect);
+                
+                // Fill grid with colors
+                for (let i = 0; i < 16; i++) {
+                    const tile = document.createElement('button');
+                    tile.className = 'tile';
+                    
+                    if (i < numCorrect) {
+                        tile.style.backgroundColor = this.correctTiles[i];
+                        tile.dataset.correct = 'true';
+                    } else {
+                        tile.style.backgroundColor = shuffledColors[i];
+                        tile.dataset.correct = 'false';
+                    }
+                    
+                    tile.addEventListener('click', (e) => this.handleTileClick(e));
+                    this.gameGrid.appendChild(tile);
+                }
+            }
+
+            selectTargetColor() {
+                const randomIndex = Math.floor(Math.random() * this.correctTiles.length);
+                this.targetColor = this.correctTiles[randomIndex];
+                this.targetColorElement.style.backgroundColor = this.targetColor;
+            }
+
+            handleTileClick(event) {
+                if (!this.gameRunning) return;
+                
+                const tile = event.target;
+                const isCorrect = tile.dataset.correct === 'true';
+                
+                if (isCorrect) {
+                    tile.classList.add('correct');
+                    this.score += 10;
+                    this.scoreElement.textContent = this.score;
+                    
+                    // Remove correct tile
+                    setTimeout(() => {
+                        tile.style.opacity = '0.3';
+                        tile.disabled = true;
+                    }, 500);
+                    
+                    // Check if all correct tiles are found
+                    const remainingCorrect = document.querySelectorAll('[data-correct="true"]:not(:disabled)').length;
+                    if (remainingCorrect === 0) {
+                        this.nextRound();
+                    }
+                } else {
+                    tile.classList.add('incorrect');
+                    this.score = Math.max(0, this.score - 5);
+                    this.scoreElement.textContent = this.score;
+                    
+                    setTimeout(() => {
+                        tile.classList.remove('incorrect');
+                    }, 500);
+                }
+            }
+
+            nextRound() {
+                setTimeout(() => {
+                    this.setupGame();
+                }, 1000);
+            }
+
+            startGame() {
+                if (this.gameRunning) return;
+                
+                this.gameRunning = true;
+                this.startBtn.disabled = true;
+                this.gameOverElement.style.display = 'none';
+                
+                this.gameTimer = setInterval(() => {
+                    this.timeLeft--;
+                    this.timeLeftElement.textContent = this.timeLeft;
+                    
+                    if (this.timeLeft <= 0) {
+                        this.endGame();
+                    }
+                }, 1000);
+            }
+
+            endGame() {
+                this.gameRunning = false;
+                clearInterval(this.gameTimer);
+                this.startBtn.disabled = false;
+                
+                this.finalScoreElement.textContent = this.score;
+                this.gameOverElement.style.display = 'block';
+            }
+
+            resetGame() {
+                this.score = 0;
+                this.timeLeft = 30;
+                this.gameRunning = false;
+                
+                if (this.gameTimer) {
+                    clearInterval(this.gameTimer);
+                }
+                
+                this.scoreElement.textContent = this.score;
+                this.timeLeftElement.textContent = this.timeLeft;
+                this.startBtn.disabled = false;
+                this.gameOverElement.style.display = 'none';
+                
+                this.setupGame();
+            }
+        }
+
+        // Initialize the game when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new ColorMatchGame();
+        });
+    </script>
+</body>
+</html> 
